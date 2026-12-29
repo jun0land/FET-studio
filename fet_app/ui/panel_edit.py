@@ -7,9 +7,7 @@
 섹션이었는데, 다른 탭(축/인셋/서식/내보내기)을 열 때도 화면 위쪽을
 차지하고 있어서 정보 탭 안으로 접었다.
 
-내보내기도 여기 마지막 탭으로 옮겼다 — 예전엔 우측 소자 리스트 아래에
-있었는데, 그러면 소자 리스트가 스크롤 영역과 내보내기 UI 를 동시에
-좁은 우측 컬럼 하나에 욱여넣게 된다.
+진단 임계값은 '정보' 탭 맨 아래, 내보내기는 마지막 탭에 있다.
 """
 
 from __future__ import annotations
@@ -28,6 +26,7 @@ def render(app) -> None:
         st.divider()
         panel_device.render(app)
         panel_fit.render(app)
+        panel_device.render_thresholds(app)
     with tabs[1]:
         panel_axes.render(app)
     with tabs[2]:

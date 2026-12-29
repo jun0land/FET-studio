@@ -180,25 +180,30 @@ def compare_image_plan(app, fmt: str, scale: int):
 
 # ---------------- 1단계: 소자 선택 ----------------
 
+def _check_all(app, names: list[str], on: bool) -> None:
+    """전체 선택/해제. 체크박스의 세션 값도 함께 바꾼다 — compare_selected 만 바꾸면
+    최신 Streamlit(1.69 에서 확인)은 key 가 같은 체크박스의 옛 값을 그대로 써서,
+    다음 rerun 의 sync_selection 이 방금 고른 것을 되돌린다."""
+    app.compare_selected = list(names) if on else []
+    for n in names:
+        st.session_state[f"cmp_sel_{n}"] = on
+
+
 def _render_select(app, devices) -> None:
     names = [g.name for g in devices]
-    # 버튼 셋은 내용 폭으로 왼쪽에 모으고, 안내 문구가 남는 폭을 갖는다.
-    c1, c2, c3, c4 = st.columns([1, 1, 1.4, 4], vertical_alignment="center")
-    with c1:
-        if st.button("전체 선택", key="cmp_all"):
-            app.compare_selected = list(names)
-            st.rerun()
-    with c2:
-        if st.button("선택 해제", key="cmp_none"):
-            app.compare_selected = []
-            st.rerun()
-    with c3:
-        if st.button("멀티 커브 편집 →", type="primary", key="cmp_go_edit",
-                     disabled=not app.compare_selected):
-            app.compare_stage = "edit"
-            st.rerun()
-    with c4:
-        st.caption(f"{len(app.compare_selected)}개 선택 · 고른 순서대로 색이 배정됩니다")
+    with st.container(key="cmp_select_bar"):
+        c1, c2, c3, c4 = st.columns([1, 1, 1.4, 4], vertical_alignment="center")
+        with c1:
+            st.button("전체 선택", key="cmp_all", on_click=_check_all, args=(app, names, True))
+        with c2:
+            st.button("선택 해제", key="cmp_none", on_click=_check_all, args=(app, names, False))
+        with c3:
+            if st.button("멀티 커브 편집 →", type="primary", key="cmp_go_edit",
+                         disabled=not app.compare_selected):
+                app.compare_stage = "edit"
+                st.rerun()
+        with c4:
+            st.caption(f"{len(app.compare_selected)}개 선택. 고른 순서대로 색이 배정됩니다.")
 
     thumb = _thumb_settings(app)
     colors = assign_colors(app.compare_selected, app.settings["compare"].get("colors"))
@@ -218,7 +223,10 @@ def _render_select(app, devices) -> None:
                 st.plotly_chart(
                     compare_figure([(g.name, g.transfer, color)], thumb, 1.0),
                     use_container_width=False, key=f"cmp_thumb_{g.name}")
+    before = list(app.compare_selected)
     sync_selection(app, names, checked)
+    if app.compare_selected != before:
+        st.rerun()   # 위쪽 개수·버튼·색은 이미 그려졌으므로 한 번 더 그려야 맞는다
 
 
 # ---------------- 2단계: 멀티 커브 편집 ----------------
@@ -269,7 +277,7 @@ def _render_curve_card(app, g, color: str) -> None:
     는 그 안에서 컬럼을 더 만들지 않도록 짜여 있다 — render_device 의 하한/상한
     2열은 카드 바로 아래(형제)라 괜찮다.
     """
-    with st.container(border=True):
+    with st.container(key=f"cmp_card_{g.name}"):
         swatch, name_col = st.columns([1, 3], vertical_alignment="bottom")
         with swatch:
             color_picker.color_picker("색", app.settings["compare"]["colors"], g.name,
@@ -285,7 +293,7 @@ def _render_curve_card(app, g, color: str) -> None:
         tm, _od = compute(app, g)
         st.caption(_metric_line(tm))
         for w in getattr(tm, "warnings", []) or []:
-            st.caption(f"⚠ {w}")
+            st.caption(f"경고: {w}")
 
 
 def metrics_table(app, groups) -> pd.DataFrame:
@@ -392,18 +400,23 @@ def _render_side_panel(app) -> None:
 
 def render(app) -> None:
     editing = app.compare_stage == "edit"
-    st.markdown("### Transfer 비교 — " + ("멀티 커브 편집" if editing else "소자 선택"))
-    # 이동 버튼은 내용 폭으로 왼쪽에 모은다 — 화면 폭에 맞춰 늘리면 배너처럼 길어진다.
-    c1, c2, _ = st.columns([1, 1, 6])
-    with c1:
-        if st.button("← 소자 보기로", key="cmp_back"):
-            app.show_compare = False
-            app.compare_stage = "select"
-            st.rerun()
-    with c2:
-        if editing and st.button("← 소자 선택", key="cmp_back_select"):
-            app.compare_stage = "select"
-            st.rerun()
+    with st.container(key="fet_view_bar"):
+        # 이동 버튼과 제목을 한 줄에. 두 번째 칸은 편집 단계에서만 버튼이 있다.
+        cols = st.columns([1, 1, 6] if editing else [1, 7], vertical_alignment="center")
+        with cols[0]:
+            if st.button("← 소자 보기로", key="cmp_back"):
+                app.show_compare = False
+                app.compare_stage = "select"
+                st.rerun()
+        if editing:
+            with cols[1]:
+                if st.button("← 소자 선택", key="cmp_back_select"):
+                    app.compare_stage = "select"
+                    st.rerun()
+        with cols[-1]:
+            st.markdown("<span class='view-title'>Transfer 비교: "
+                        + ("멀티 커브 편집" if editing else "소자 선택") + "</span>",
+                        unsafe_allow_html=True)
 
     devices = compare_devices(app)
     if not devices:

@@ -33,8 +33,13 @@ from __future__ import annotations
 # (실측: 그래프 칸 924.81px). 두 칸 사이 gap="medium" 32px 을 빼면 그래프가
 # 쓸 수 있는 폭은 892.81px 이고, k*1574.4 <= 892.81 이려면 k <= 0.567.
 # 0.6 은 1440px 에서 977px 이 필요해 두 번째 칸이 다음 줄로 밀려났다(실측).
-# 0.65 로 잡으면 결합 폭 866px + gap 32px = 898px <= 924.81px 로 들어간다.
-FALLBACK_SCALE = 0.65
+#
+# 지금 배치([편집 25vw | 그래프]) 기준으로 다시 잰 값: 1440px 에서 스크롤바 15px,
+# 좌우 여백 80px, 편집 칸 356px, 칸 간격 32px 을 빼면 그래프 칸은 957px 이다.
+# Transfer 는 Output 높이에 맞춰 0.8 배로 더 줄이므로 두 그래프의 폭 합은
+# k*(768*0.8 + 960) = k*1574 이고, 사이 간격 16px 을 더해 957px 이하가 되려면
+# k <= 0.597 이다.
+FALLBACK_SCALE = 0.59
 GRAPH_DESIGN_PX = 960  # 10 inch x 96 dpi
 
 
@@ -69,7 +74,6 @@ def preview_scale(app) -> float:
     width = probe_viewport_width()
     if width is None:
         return FALLBACK_SCALE
-    # 3열에서 그래프 두 개가 나눠 갖는 폭 추정: 본문 - 좌우 패널 - 여백.
-    # 좌측 패널은 이제 최대 480px (theme.RESPONSIVE_CSS 의 clamp 상한).
-    usable = min(float(width), 1760.0) - 480 - 230 - 80
+    # 그래프 두 개가 나눠 갖는 폭 추정: 본문 - 편집 칸(최대 400px) - 여백과 간격.
+    usable = min(float(width), 1760.0) - 400 - 130
     return scale_for_width(max(200.0, usable / 2.0))

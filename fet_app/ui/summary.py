@@ -1,7 +1,7 @@
 """그래프 뷰와 지표 패널 (스펙 §6.1).
 
 그래프 두 개는 좌우, 지표/진단은 각 그래프 바로 아래에 열을 맞춰 놓는다.
-커브가 하나뿐이면 늘리지 않고 10:8 비율을 유지한 채 중앙에 둔다.
+커브가 하나뿐이면 늘리지 않고 원래 비율로 왼쪽에 둔다.
 """
 
 from __future__ import annotations
@@ -194,6 +194,12 @@ def _output_deriv_chart(app, g, k: float) -> None:
         use_container_width=False, key=f"odf_{g.name}")
 
 
+def _kv_table(kind: str, rows) -> None:
+    """항목-값 표. 머리행은 theme 의 fet_metrics_ 규칙이 감춘다."""
+    with st.container(key=f"fet_metrics_{kind}"):
+        st.table({"항목": [r[0] for r in rows], "값": [r[1] for r in rows]})
+
+
 def _metric_card(tm) -> None:
     st.markdown("**Transfer 지표**")
     if tm is None:
@@ -207,9 +213,9 @@ def _metric_card(tm) -> None:
         ("ΔV_th", format_metric(tm.dv_th, "volt")),
         ("Fit R²", format_metric(tm.fit.r2 if tm.fit else None, "plain")),
     ]
-    st.table({"항목": [r[0] for r in rows], "값": [r[1] for r in rows]})
+    _kv_table("transfer", rows)
     for w in tm.warnings:
-        st.warning(w, icon="⚠")
+        st.warning(w)
 
 
 def _diagnostic_card(od) -> None:
@@ -224,7 +230,7 @@ def _diagnostic_card(od) -> None:
         ("포화 기울기비", format_metric(w.get("saturation_ratio"), "plain")),
         ("게이트 누설", format_metric(w.get("gate_leak"), "percent")),
     ]
-    st.table({"항목": [r[0] for r in rows], "값": [r[1] for r in rows]})
+    _kv_table("output", rows)
 
     if od.blocks:
         with st.expander(f"블록별 진단 ({len(od.blocks)}개)", expanded=False):
@@ -246,7 +252,7 @@ def _diagnostic_card(od) -> None:
             st.table(block_rows)
 
     for f in od.flags:
-        st.warning(f, icon="⚠")
+        st.warning(f)
 
 
 def render_device_view(app, k: float) -> None:
@@ -260,7 +266,7 @@ def render_device_view(app, k: float) -> None:
     has_t = _has_transfer_data(g.transfer)
     has_o = _has_output_data(g.output)
     if has_t and has_o:
-        cols = st.columns(2, gap="medium")
+        cols = st.columns(2, gap="small")
         # Transfer 기본값(8x10)과 Output 기본값(10x8)은 세로 길이가 달라 나란히
         # 놓으면 높이가 어긋난다. 화면에서만 Transfer 를 Output 의 렌더링 높이에
         # 맞춰 비율 그대로 더 줄인다 — 내보내기는 k=1.0 이라 영향을 받지 않는다.
@@ -270,17 +276,15 @@ def render_device_view(app, k: float) -> None:
         with cols[0]:
             # 이 마커가 있어야 RESPONSIVE_CSS 가 이 그래프 2열 블록을 찾아
             # 900px 미만에서 세로로 쌓는다.
-            st.markdown(GRAPHS_ANCHOR, unsafe_allow_html=True)
+            # 지표 표를 축소된 그래프 폭에 맞춰 좁히는 규칙도 같은 요소에 담는다. 요소를
+            # 나누면 그만큼 간격이 생겨 옆 Output 칸과 제목 높이가 어긋난다.
+            t_w_px, _t_h_px = px_size(transfer_geom, k_transfer)
+            st.markdown(
+                f"{GRAPHS_ANCHOR}<style>.st-key-transfer_metric_{g.name} "
+                f"{{ max-width: {t_w_px}px; }}</style>", unsafe_allow_html=True)
             st.plotly_chart(transfer_figure(g.transfer, tm, _transfer_settings(app), k_transfer),
                             use_container_width=False, key=f"tf_{g.name}")
             _transfer_deriv_chart(app, g, k_transfer)
-            # 지표 테이블도 축소된 그래프 폭에 맞춰 좁힌다. st.container(key=...) 가
-            # .st-key-<key> 클래스를 붙여주므로 그 클래스에 max-width 를 건다.
-            t_w_px, _t_h_px = px_size(transfer_geom, k_transfer)
-            st.markdown(
-                f"<style>.st-key-transfer_metric_{g.name} {{ max-width: {t_w_px}px; }}</style>",
-                unsafe_allow_html=True,
-            )
             with st.container(key=f"transfer_metric_{g.name}"):
                 _metric_card(tm)
         with cols[1]:
@@ -289,9 +293,8 @@ def render_device_view(app, k: float) -> None:
             _output_deriv_chart(app, g, k)
             _diagnostic_card(od)
     elif has_t or has_o:
-        # 커브가 하나뿐이면 늘리지 않고 10:8 비율 그대로, 가운데에 둔다.
-        left, mid, right = st.columns([1, 2, 1], gap="medium")
-        with mid:
+        # 커브가 하나뿐이면 늘리지 않고 원래 비율 그대로 왼쪽에 둔다.
+        with st.container(key="fet_single_curve"):
             if has_t:
                 st.plotly_chart(transfer_figure(g.transfer, tm, _transfer_settings(app), k),
                                 use_container_width=False, key=f"tf_{g.name}")
@@ -323,10 +326,14 @@ def _supports_row_select() -> bool:
 
 
 def render_summary_table(app) -> None:
-    st.markdown("### 전체 요약")
-    if st.button("← 소자 보기로"):
-        app.show_summary = False
-        st.rerun()
+    with st.container(key="fet_view_bar"):
+        c1, c2 = st.columns([1, 8], vertical_alignment="center")
+        with c1:
+            if st.button("← 소자 보기로", key="sum_back"):
+                app.show_summary = False
+                st.rerun()
+        with c2:
+            st.markdown("<span class='view-title'>전체 요약</span>", unsafe_allow_html=True)
 
     rows = []
     for g in app.devices:

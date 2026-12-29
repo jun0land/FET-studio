@@ -1,16 +1,13 @@
-"""전역 테마: CSS 임베드 (스펙 §6). 폰트를 base64 로 인라인하고, 리퀴드 글래스
-패널/버튼/입력 스타일을 적용한다. 반응형 3열 레이아웃은 ``RESPONSIVE_CSS`` 가
-맡는다 — ``fet_app.ui.layout`` 이 만드는 3열 블록을 ``:has(.fet-shell-anchor)``
-로, ``fet_app.ui.summary`` 가 만드는 그래프 2열 블록을
-``:has(.fet-graphs-anchor)`` 로 찾아 폭/스택 방향을 건다 (스펙 §6.2, §6.1).
+"""전역 테마: 폰트 + 앱 스타일 + 반응형 배치 (스펙 §6).
 
-포팅 출처: ``photodetector-app/pd_app/theme.py``. 폰트 ``@font-face``, 리퀴드
-글래스 패널 스타일, 버튼/입력 스타일, 배경/로고 이미지는 이식했다 — 이 앱들이
-공유하는 하우스 룩이다. 그 앱의 매뉴얼 드로어 JS, ResizeObserver 뷰포트 바인딩
-JS, 팔레트 피커 전용 셀렉터(``st-key-pd_*``)는 이식하지 않았다 — §6.2 는 CSS
-미디어 쿼리만으로 4단계 반응형을 처리하므로 JS 관측 루프가 필요 없고, 팔레트
-피커 스와치 CSS 는 전역 테마가 아니라 그 컴포넌트(``fet_app.ui.color_picker``)가
-자기 위젯 key 로 직접 만들어 붙인다.
+화면은 흰 바탕에 얇은 회색 선과 강조색 하나만 쓴다. 배경 사진·유리 효과·상자로
+나누지 않고 여백과 선으로 구획한다 (Photodetector I-V Studio · Raman Mapping
+Studio 와 같은 규칙).
+
+반응형 배치는 ``RESPONSIVE_CSS`` 가 맡는다. ``fet_app.ui.layout`` 이 만드는
+[편집 | 그래프] 2열을 ``:has(.fet-shell-anchor)`` 로, ``fet_app.ui.summary`` 가
+만드는 그래프 2열을 ``:has(.fet-graphs-anchor)`` 로 찾아 폭과 스택 방향을 건다.
+팔레트 피커의 스와치 CSS 는 그 컴포넌트(``fet_app.ui.color_picker``)가 붙인다.
 """
 
 from __future__ import annotations
@@ -23,18 +20,9 @@ _ROOT = Path(__file__).resolve().parent.parent
 _FONTS_DIR = _ROOT / "static" / "fonts"
 
 _STATIC_DIR = _ROOT / "static"
-_BG_PATH = _STATIC_DIR / "liquid_bg.jpg"
 _LOGO_PATH = _STATIC_DIR / "logo.png"
-_HAS_BG = _BG_PATH.is_file()
 _HAS_LOGO = _LOGO_PATH.is_file()
-_BG_URL = "app/static/liquid_bg.jpg"
 _LOGO_URL = "app/static/logo.png"
-
-_BG_LAYER = (
-    f"linear-gradient(rgba(255,255,255,0.72), rgba(255,255,255,0.82)), url('{_BG_URL}')"
-    if _HAS_BG else
-    "linear-gradient(135deg, #fdf0ec 0%, #f7f7fb 100%)"
-)
 
 
 def logo_url() -> str | None:
@@ -97,111 +85,72 @@ def _font_face_css() -> str:
 
 
 def _app_css() -> str:
-    """리퀴드 글래스 패널 + 버튼/입력 스타일 (하우스 룩).
-
-    photodetector-app 의 매뉴얼 드로어·팔레트 피커 전용 셀렉터는 이 앱에
-    해당 UI 가 없으므로 제외했다. 제목/로고/배경 이미지는 이식했다.
-    """
+    """앱 스타일. 색은 흰 바탕 + 회색 선 + 강조색 하나."""
     return f"""
 <style>
 html, body, [class*="css"], .stApp, button, input, textarea, select {{
     font-family: 'Myriad Pro', 'Pretendard', 'Nanum Gothic', -apple-system, sans-serif !important;
 }}
 
-.stApp {{
-    background: {_BG_LAYER};
-    background-size: cover;
-    background-attachment: fixed;
-    background-position: center;
-    color: #1c1c1e;
-}}
-
-/* 컨테이너 투명화 */
+.stApp {{ background: #ffffff; color: #1a1a1a; }}
 [data-testid="stHeader"], [data-testid="stToolbar"] {{ background: transparent !important; }}
-[data-testid="stAppViewContainer"], .main .block-container {{ background: transparent !important; }}
 
-/* 밀도: 기본 상단 여백이 과해서 한 화면 정보량을 깎는다 */
-.main .block-container, [data-testid="stAppViewContainer"] .block-container {{
-    padding-top: 2rem !important;
-    padding-bottom: 0.6rem !important;
-    padding-left: 1.6rem !important;
-    padding-right: 1.6rem !important;
-    max-width: 100% !important;
+[data-testid="stMain"] .stMainBlockContainer {{
+    padding: 2.4rem 2.5rem 2rem !important;
 }}
+[data-testid="stAppViewContainer"] [data-testid="stVerticalBlock"] {{ gap: 0.5rem; }}
+[data-testid="stMain"] hr {{ margin: 0.8rem 0; border-color: #ebe6e3; }}
 
-/* Glassmorphism — 폼/익스팬더/팝오버를 리퀴드 글래스 패널로 */
-[data-testid="stForm"],
-[data-testid="stExpander"],
-[data-testid="stPopoverBody"] {{
-    background: rgba(255,255,255,0.15);
-    backdrop-filter: blur(48px) saturate(150%);
-    -webkit-backdrop-filter: blur(48px) saturate(150%);
-    border: 1px solid rgba(255,255,255,0.35);
-    border-radius: 20px;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.05);
-    padding: 20px 22px;
+/* 머리글: 로고 + 이름 한 줄 */
+.app-head {{ display: flex; align-items: center; gap: 10px; }}
+.app-head img {{ height: 28px; width: auto; }}
+.app-head b {{ font-size: 1.25rem; font-weight: 700; color: #1a1a1a;
+               letter-spacing: -0.3px; white-space: nowrap; }}
+
+/* 소자 선택 줄 / 전체 요약·비교 화면의 제목 줄 */
+.st-key-fet_device_bar, .st-key-fet_view_bar {{
+    border-bottom: 1px solid #ebe6e3; padding-bottom: 12px; margin: 6px 0;
 }}
+.st-key-fet_device_bar [data-testid="stButtonGroup"] {{ max-height: 124px; overflow-y: auto; }}
+.st-key-fet_view_bar [data-testid="stMarkdownContainer"] p {{ margin: 0; }}
+/* 배치용 마커는 자리를 차지하지 않는다 */
+[data-testid="stElementContainer"]:has(.fet-graphs-anchor),
+[data-testid="stElementContainer"]:has(.fet-shell-anchor) {{ position: absolute; height: 0; }}
+.view-title {{ font-size: 1.05rem; font-weight: 700; color: #1a1a1a; }}
 
-/* 세로 간격 압축 */
-[data-testid="stAppViewContainer"] [data-testid="stVerticalBlock"] {{ gap: 0.5rem !important; }}
-
-/* 파일 업로더 드롭존 */
-[data-testid="stFileUploader"] section {{
-    background: rgba(255,255,255,0.25);
-    border: 2px dashed {ACCENT};
-    border-radius: 16px;
+/* 편집 영역: 탭이 길어져도 그래프가 화면에 남도록 이 칸만 따로 스크롤한다 */
+.st-key-fet_edit_panel {{
+    max-height: max(520px, calc(100vh - 170px));
+    overflow-y: auto; overflow-x: hidden; padding-right: 14px;
+    scrollbar-width: thin; scrollbar-color: #ddd6d2 transparent;
 }}
 
-/* ---------------- 입력/버튼 ---------------- */
-[data-baseweb="select"] > div, .stNumberInput input, .stTextInput input {{
-    background: rgba(255,255,255,0.35) !important;
-    border-radius: 10px !important;
-}}
-.stButton > button, .stDownloadButton > button {{
-    background: rgba(255,255,255,0.35);
-    border: 1px solid rgba(255,255,255,0.5);
-    border-radius: 12px; font-weight: 600; color: #1c1c1e;
-    transition: all 0.18s ease;
-}}
-.stButton > button:hover, .stDownloadButton > button:hover {{
-    transform: translateY(-2px);
-    border-color: {ACCENT}; color: {ACCENT};
-    box-shadow: 0 6px 18px rgba(237,84,43,0.18);
-}}
-.stButton > button[kind="primary"], .stDownloadButton > button[kind="primary"] {{
-    background: linear-gradient(135deg, {ACCENT}, #f68b21);
-    color: white; border: none;
-}}
-.stButton > button[kind="primary"]:hover {{ color: white; opacity: 0.94; }}
+/* 탭: 선택한 것만 강조색 */
+.stTabs [data-baseweb="tab-list"] {{ gap: 18px; }}
+.stTabs [data-baseweb="tab"] {{ background: transparent !important; padding: 6px 0; color: #7a716c; }}
+.stTabs [aria-selected="true"] {{ color: {ACCENT} !important; }}
 
-/* 헤더 문서 버튼 — NBEDL Exp Assistant 의 사용설명서(주황)/분석방법(청록) 배색을 그대로 옮겼다 */
-.st-key-doc_manual_btn button {{
-    background: linear-gradient(135deg, #ed542b, #f68b21) !important;
-    color: white !important;
-    border: none !important;
-}}
-.st-key-doc_manual_btn button:hover {{ opacity: 0.9; }}
+/* 접는 메뉴: 테두리 없이 얇은 선 하나 */
+[data-testid="stExpander"] details {{ border: 0; border-top: 1px solid #ebe6e3; border-radius: 0; }}
+[data-testid="stExpander"] summary {{ padding: 0.7rem 0; font-weight: 600; background: transparent; }}
+[data-testid="stExpanderDetails"] {{ padding: 0 0 1rem; }}
 
-.st-key-doc_methods_btn button {{
-    background: linear-gradient(135deg, #0c8599, #20c997) !important;
-    color: white !important;
-    border: none !important;
+/* 표: 세로선·바깥 테두리 없이 가로선만 */
+[data-testid="stTable"], [data-testid="stTable"] > div {{ border: 0 !important; }}
+[data-testid="stTable"] th, [data-testid="stTable"] td {{
+    border: 0 !important; border-bottom: 1px solid #ebe6e3 !important;
+    padding: 6px 8px 6px 0 !important; font-variant-numeric: tabular-nums;
 }}
-.st-key-doc_methods_btn button:hover {{ opacity: 0.9; }}
+[data-testid="stTable"] th {{ color: #7a716c; }}
+[class*="st-key-fet_metrics_"] thead {{ display: none; }}   /* '항목 / 값' 머리행은 군더더기 */
 
-/* 제목 줄. h3 기본 마진이 남아 있으면 vertical_alignment="center" 를 걸어도
-   버튼들과 눈으로 봤을 때 높이가 안 맞는다 — margin:0 으로 제거한다.
-   photodetector-app 의 .pd-title-glass(로고+제목을 flex 로 가운데 정렬,
-   img{{height}}, h2{{margin:0}}) 와 같은 패턴이다. */
-.fet-title {{
-    display: flex; align-items: center; gap: 10px; margin: 0;
-}}
-.fet-title img {{ height: 32px; width: auto; flex-shrink: 0; }}
-.fet-title h3 {{
-    margin: 0; padding: 0; white-space: nowrap;
-}}
+/* 비교 편집: 커브 카드는 아래 선 하나로 나눈다 */
+[class*="st-key-cmp_card_"] {{ border-bottom: 1px solid #ebe6e3; padding-bottom: 12px; }}
 
-h1, h2, h3, h4, p, label, span {{ text-shadow: none; }}
+/* 버튼 */
+.stButton > button, .stDownloadButton > button {{ white-space: nowrap; }}
+.stButton > button:hover, .stDownloadButton > button:hover {{ border-color: {ACCENT}; color: {ACCENT}; }}
+.stButton > button[kind="primary"]:hover, .stDownloadButton > button[kind="primary"]:hover {{ color: #fff; }}
 </style>
 """
 
@@ -223,98 +172,57 @@ RESPONSIVE_CSS = """
   [data-testid="stMain"] .stMainBlockContainer { max-width: 100%; }
 }
 
-/* 3열: 편집 패널 / 그래프(신축) / 소자 리스트.
-   Streamlit 은 st.columns 에 클래스를 붙일 수 없으므로, 첫 컬럼에 심어둔
-   마커 <div class="fet-shell-anchor"> 를 :has() 로 찾아 그 부모를 잡는다. */
-/* 편집 패널은 이제 탭 4개(정보/축/인셋/서식)를 담는다 — 축 탭의 행 하나가
-   label/auto/min/max/major/minor 6컬럼이라 340px 상한으로는 비좁았다. */
+/* [편집 | 그래프]. Streamlit 은 st.columns 에 클래스를 붙일 수 없으므로, 첫
+   컬럼에 심어둔 마커 <div class="fet-shell-anchor"> 를 :has() 로 찾아 그 부모를
+   잡는다.
+
+   소자 목록은 예전에 오른쪽 세 번째 컬럼이었다. 두 그래프를 나란히 놓을 폭이
+   모자란 데다, Streamlit 이 컬럼 줄에 flex-wrap: wrap 을 걸면서부터는 목록이
+   화면 맨 아래로, Output 그래프는 Transfer 아래로 떨어졌다. 지금은 목록이 위쪽
+   한 줄(device_list.py)이고, nowrap 으로 두 칸이 갈라지지 않게 고정한다. */
+div[data-testid="stHorizontalBlock"]:has(.fet-shell-anchor) {
+  flex-wrap: nowrap;
+}
 div[data-testid="stHorizontalBlock"]:has(.fet-shell-anchor) > div[data-testid="stColumn"]:nth-child(1) {
-  flex: 0 0 clamp(340px, 30vw, 480px);
-  min-width: 340px;
+  flex: 0 0 clamp(340px, 25vw, 400px);
+  width: auto; min-width: 340px;
 }
 div[data-testid="stHorizontalBlock"]:has(.fet-shell-anchor) > div[data-testid="stColumn"]:nth-child(2) {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-div[data-testid="stHorizontalBlock"]:has(.fet-shell-anchor) > div[data-testid="stColumn"]:nth-child(3) {
-  flex: 0 0 clamp(180px, 13vw, 230px);
-  min-width: 180px;
+  flex: 1 1 0;
+  width: auto; min-width: 0;
 }
 
-/* 1150px 미만: 3열을 유지하기엔 좁다. 소자 리스트(3번째 컬럼)를 숨기던
-   이전 규칙은 layout.py 가 같은 폭에서 사이드바로 옮겨 그린다고 주장했지만
-   그런 코드는 없다 (fet_app/ 어디에도 sidebar 렌더링이 없다) — 그래서 소자
-   전환/검색/전역 W·L·ε_r·d/진단 임계값/전체 요약 버튼/내보내기 패널 전체가
-   이 폭 아래에서 통째로 사라졌다. 숨기는 대신 flex-wrap 으로 3번째 컬럼만
-   다음 줄로 떨어뜨려 세로로 쌓는다: 스크롤해서 도달하는 편이 아예 닿지 않는
-   것보다 낫다. 편집 패널(1열)은 여전히 그래프(2열)와 한 줄을 공유하므로
-   고정 폭 오버라이드가 계속 의미가 있어 남긴다. */
+/* 1150px 미만: 편집 칸을 최소 폭으로 고정하고, 두 그래프는 폭이 모자라면
+   아래로 떨어진다(그래프 줄은 wrap 을 유지한다). */
 @media (max-width: 1149px) {
-  div[data-testid="stHorizontalBlock"]:has(.fet-shell-anchor) {
-    flex-wrap: wrap;
-  }
-  /* 편집 패널이 탭 4개를 담으므로 기본 최소폭(340px)과 일관되게 유지한다. */
   div[data-testid="stHorizontalBlock"]:has(.fet-shell-anchor) > div[data-testid="stColumn"]:nth-child(1) {
-    flex: 0 0 340px; min-width: 340px;
-  }
-  div[data-testid="stHorizontalBlock"]:has(.fet-shell-anchor) > div[data-testid="stColumn"]:nth-child(3) {
-    flex: 1 1 100%; min-width: 0;
+    flex: 0 0 340px;
   }
 }
 
-/* 헤더 행: 제목·문서 버튼 두 개는 내용 크기로 왼쪽에 붙고, 업로더(4번째 칸)가
-   남는 폭을 전부 가져간다(파일을 자주 올리니 널찍하게). 넷 다 같은
-   st.columns() 의 형제라 gap 이 전부 동일해서 "일정 간격"이 자연히 맞는다.
-
-   이전 버전은 문서 버튼 두 개를 header[1] 안에 st.columns(2) 로 중첩해
-   넣고, 그 안쪽 블록에만 마커를 심어 :has(.fet-doc-buttons-anchor) 로 잡았다.
-   :has(SELECTOR) 는 SELECTOR 가 '어느 깊이의 자손이든' 있으면 매치하므로
-   (직계 자식으로 한정되지 않는다), 마커를 감싼 바깥쪽 헤더 행까지 같이
-   매치돼 flex:0 0 auto 가 제목·업로더 칸에도 걸렸다 — 제목이 오른쪽으로
-   끌려가고 업로더 폭이 줄어드는 회귀였다. 지금은 중첩 자체를 없애 제목·
-   버튼 두 개·업로더를 하나의 st.columns() 로 평평하게 뒀으므로, 마커를
-   담는 stHorizontalBlock 이 이 행 하나뿐이라 :has() 가 잘못된 조상을 잡을
-   여지가 없다(3열 셸에 쓰는 fet-shell-anchor 와 같은, 검증된 패턴). */
+/* 머리글 줄: 제목이 남는 폭을 갖고, 오른쪽 단추들은 내용 크기로 붙는다. */
 div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) {
-  align-items: center;
+  flex-wrap: nowrap; align-items: center;
 }
-div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) > div[data-testid="stColumn"]:nth-child(1),
-div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) > div[data-testid="stColumn"]:nth-child(2),
-div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) > div[data-testid="stColumn"]:nth-child(3) {
-  flex: 0 0 auto !important;
-  width: auto !important;
-  min-width: 0 !important;
+div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) > div[data-testid="stColumn"] {
+  flex: 0 0 auto !important; width: auto !important; min-width: 0 !important;
 }
-div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) > div[data-testid="stColumn"]:nth-child(4) {
+div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) > div[data-testid="stColumn"]:nth-child(1) {
   flex: 1 1 auto !important;
 }
-
-/* 실측(Playwright getBoundingClientRect) 결과: 제목 칸의 stElementContainer 가
-   실제 보이는 내용(로고 32px + 텍스트, 33.6px)보다 작은 17.6px 로 측정돼,
-   그 작은 박스만 align-items:center 로 정렬되고 넘쳐난 내용이 8px 아래로
-   처져 보였다 — 버튼 칸(40px)과 높이가 달라 생긴 문제였다. 제목 칸의
-   element-container 를 버튼과 똑같이 40px 로 강제하고 그 안에서 다시
-   flex 중앙 정렬한다.
-
-   그것만으로는 부족했다 — 박스는 40px 이 됐는데 .fet-title 은 그대로 8px
-   처져 있었다. 조상 체인을 전부 실측해 보니 범인은 Streamlit 기본값
-   [data-testid="stMarkdownContainer"] { margin-bottom: -16px } 였다:
-   내용의 실제 높이는 33.59px 인데 음수 아래 마진이 부모(stMarkdown)의 계산
-   높이를 33.59-16 = 17.59px 로 깎아버린다. flex 중앙 정렬은 그 잘못된
-   17.59px 박스를 기준으로 이뤄지고, 내용은 박스 아래로 16px 넘쳐 흘러
-   중심이 정확히 그 절반인 8px 만큼 내려앉았다. 마진을 0 으로 되돌리면
-   stMarkdown 높이가 실제 내용 높이(33.59px)와 같아져 40px 안에서 제대로
-   중앙 정렬된다. (이 음수 마진은 마크다운 뒤에 오는 요소를 끌어올리려는
-   전역 기본값인데, 이 칸은 마크다운 하나뿐이라 없애도 부작용이 없다.) */
-div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) > div[data-testid="stColumn"]:nth-child(1) [data-testid="stElementContainer"] {
-  min-height: 40px;
-  display: flex;
-  align-items: center;
-}
-div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) > div[data-testid="stColumn"]:nth-child(1) [data-testid="stMarkdown"],
-div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) > div[data-testid="stColumn"]:nth-child(1) [data-testid="stMarkdownContainer"] {
-  margin-top: 0 !important;
+/* stMarkdownContainer 의 기본 margin-bottom: -16px 이 제목 칸의 계산 높이를 깎아
+   세로 가운데 정렬이 8px 내려앉는다(실측). 이 칸은 마크다운 하나뿐이라 0 으로 둔다. */
+div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) [data-testid="stMarkdownContainer"],
+.st-key-fet_view_bar [data-testid="stMarkdownContainer"] {
   margin-bottom: 0 !important;
+}
+
+/* 내용 크기로 왼쪽에 모으는 단추 줄 (마지막 칸이 남는 폭을 갖는다) */
+.st-key-fet_view_bar div[data-testid="stColumn"], .st-key-cmp_select_bar div[data-testid="stColumn"] {
+  flex: 0 0 auto !important; width: auto !important; min-width: 0 !important;
+}
+.st-key-fet_view_bar div[data-testid="stColumn"]:last-child, .st-key-cmp_select_bar div[data-testid="stColumn"]:last-child {
+  flex: 1 1 auto !important;
 }
 
 /* 그래프 2열: st.columns(2) 는 두 칸을 50:50 균등 폭으로 만드는데, 그 안의
@@ -324,16 +232,15 @@ div[data-testid="stHorizontalBlock"]:has(.fet-header-row-anchor) > div[data-test
    두 그래프 '사이'의 빈 여백으로 남았다. 칸을 내용 크기(flex:0 0 auto)로
    만들면 각 칸이 자기 그래프 실제 렌더 폭만큼만 차지해 두 그래프가 곧바로
    이어 붙고, 비율이 바뀌면 칸 경계(= 두 그래프 사이 축)도 자동으로 따라
-   움직인다. 헤더 행(.fet-header-row-anchor)에서 이미 검증된 패턴이다.
+   움직인다.
    900px 미만의 세로 스택 규칙과 충돌하지 않도록 min-width 로 감싼다.
 
    :not(:has(.fet-shell-anchor)) 가 반드시 필요하다. :has(SELECTOR) 는
    SELECTOR 가 '어느 깊이의 자손이든' 있으면 매치한다 — .fet-graphs-anchor 는
-   3열 셸의 가운데 칸 '안'에 있으므로, 그냥 :has(.fet-graphs-anchor) 로
-   쓰면 바깥 3열 셸 블록까지 같이 매치돼 flex:0 0 auto !important 가 편집
-   패널·그래프·소자 리스트 세 칸에 걸린다(실측: 우측 소자 리스트가 통째로
-   사라졌다). 셸 블록에는 .fet-shell-anchor 도 들어 있으므로 그것으로
-   걸러낸다. layout.py 의 헤더 마커 주석이 경고하던 것과 똑같은 함정이다. */
+   셸의 그래프 칸 '안'에 있으므로, 그냥 :has(.fet-graphs-anchor) 로
+   쓰면 바깥 셸 블록까지 같이 매치돼 flex:0 0 auto !important 가 편집
+   패널과 그래프 칸에 걸린다. 셸 블록에는 .fet-shell-anchor 도 들어 있으므로 그것으로
+   걸러낸다.*/
 @media (min-width: 900px) {
   div[data-testid="stHorizontalBlock"]:has(.fet-graphs-anchor):not(:has(.fet-shell-anchor)) {
     justify-content: flex-start;

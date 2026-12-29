@@ -29,8 +29,14 @@ def test_responsive_css_has_all_four_breakpoints():
 
 def test_panel_widths_use_clamp():
     css = RESPONSIVE_CSS
-    assert "clamp(340px, 30vw, 480px)" in css
-    assert "clamp(180px, 13vw, 230px)" in css
+    assert "clamp(340px, 25vw, 400px)" in css
+
+
+def test_shell_never_wraps():
+    """Streamlit 이 컬럼 줄에 flex-wrap: wrap 을 걸면 그래프 칸이 편집 칸 아래로
+    떨어진다. 셸은 nowrap 을 명시해야 한다."""
+    head = RESPONSIVE_CSS.split(":has(.fet-shell-anchor) {", 1)[1].split("}", 1)[0]
+    assert "flex-wrap: nowrap" in head
 
 
 def test_columns_are_targeted_via_anchor_marker():
@@ -40,7 +46,7 @@ def test_columns_are_targeted_via_anchor_marker():
 
 def test_no_column_is_ever_hidden_with_display_none():
     """C2: 1150px 미만에서 3번째 컬럼(소자 리스트)을 display:none 으로
-    숨기던 규칙은 그 폭에서 콘텐츠 전체를 접근 불가로 만들었다. 어떤 컬럼도
+    숨기던 옛 규칙은 그 폭에서 콘텐츠 전체를 접근 불가로 만들었다. 어떤 컬럼도
     어떤 브레이크포인트에서도 display:none 이 되어서는 안 된다."""
     assert "display: none" not in RESPONSIVE_CSS
     assert "display:none" not in RESPONSIVE_CSS

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from fet_app.constants import DIELECTRIC_PRESETS
+from fet_app.constants import DEFAULT_THRESHOLDS, DIELECTRIC_PRESETS
 from fet_app.params import DeviceParams
 
 
@@ -86,7 +86,7 @@ def render(app) -> None:
 
     st.markdown(f"**소자 · {g.name}**")
     if g.warnings:
-        with st.expander(f"⚠ 경고 {len(g.warnings)}건"):
+        with st.expander(f"경고 {len(g.warnings)}건"):
             for w in g.warnings:
                 st.caption(w)
 
@@ -158,3 +158,25 @@ def render(app) -> None:
 
     if g.transfer is not None and g.transfer.v_ds is not None:
         st.caption(f"V_DS = {g.transfer.v_ds:g} V (Settings 에서 읽음)")
+
+
+def render_thresholds(app) -> None:
+    """Output 진단의 판정 기준. 전 소자에 공통으로 적용된다."""
+    with st.expander("진단 임계값", expanded=False):
+        t = app.thresholds
+        t["zero_offset"] = st.number_input(
+            "0 V 오프셋 (%)", min_value=0.0, max_value=100.0,
+            value=float(t.get("zero_offset", DEFAULT_THRESHOLDS["zero_offset"])) * 100,
+            step=0.1, key="t_zero") / 100.0
+        t["linearity_r2"] = st.number_input(
+            "원점 선형성 R² 하한", min_value=0.0, max_value=1.2,
+            value=float(t.get("linearity_r2", DEFAULT_THRESHOLDS["linearity_r2"])),
+            step=0.001, format="%.3f", key="t_lin")
+        t["saturation"] = st.number_input(
+            "포화 기울기비 상한", min_value=0.0, max_value=10.0,
+            value=float(t.get("saturation", DEFAULT_THRESHOLDS["saturation"])),
+            step=0.01, key="t_sat")
+        t["gate_leak"] = st.number_input(
+            "게이트 누설 (%)", min_value=0.0, max_value=100.0,
+            value=float(t.get("gate_leak", DEFAULT_THRESHOLDS["gate_leak"])) * 100,
+            step=0.1, key="t_leak") / 100.0

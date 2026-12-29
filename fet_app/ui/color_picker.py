@@ -153,7 +153,7 @@ def _native_color_input_html(current: str, hex_key: str) -> str:
     )
 
 
-@st.dialog("🎨 색 선택")
+@st.dialog("색 선택")
 def _palette_dialog() -> None:
     """Origin 24색 그리드 + 커스텀 색 폴백. 편집 대상은 세션 상태에서 읽는다."""
     tgt = st.session_state.get(_TARGET)

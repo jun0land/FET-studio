@@ -49,3 +49,20 @@ def test_from_json_rejects_non_object():
     except ValueError:
         return
     raise AssertionError("리스트를 받으면 ValueError 여야 합니다")
+
+
+def test_style_widget_values_cover_every_axis_and_follow_the_preset():
+    """프리셋을 불러오면 입력칸도 같은 값이어야 한다 (panel_style._load_preset)."""
+    from fet_app import presets as pr
+    from fet_app.state import default_settings
+    from fet_app.ui.panel_style import style_widget_values
+
+    s = default_settings()
+    s["transfer_axes"]["x"].update(title="T", min=-20.0, auto=False)
+    s["style"]["line_width"] = 3.5
+    vals = style_widget_values(pr.apply(default_settings(), pr.extract(s)))
+    assert vals["ax_t_x_title"] == "T" and vals["ax_t_x_min"] == "-20"
+    assert vals["ax_t_x_auto"] is False and vals["lw"] == 3.5
+    for prefix, axes in (("ax_t", s["transfer_axes"]), ("ax_o", s["output_axes"])):
+        for ax in axes:
+            assert f"{prefix}_{ax}_title" in vals

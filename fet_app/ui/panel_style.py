@@ -11,7 +11,71 @@ from fet_app.constants import (
 )
 from fet_app.derivative import TRANSFER_MODE_LABELS
 from fet_app.ui import color_picker
+from fet_app.ui.panel_axes import _fmt_num
 from fet_app.ui.viewport import FALLBACK_SCALE
+
+
+_PRESET_MSG = "preset_msg"
+
+
+def style_widget_values(settings: dict) -> dict:
+    """서식 설정 -> {위젯 key: 그 위젯이 보여야 할 값}.
+
+    프리셋을 적용할 때 입력칸을 함께 바꾸는 데 쓴다. 세션 값을 지우기만 하면
+    최신 Streamlit 은 브라우저에 남은 옛 값을 다시 보내 프리셋을 되돌린다.
+    """
+    out: dict = {}
+    for prefix, axes in (("ax_t", settings["transfer_axes"]), ("ax_o", settings["output_axes"])):
+        for ax, cfg in axes.items():
+            k = f"{prefix}_{ax}"
+            out[f"{k}_auto"] = bool(cfg.get("auto", True))
+            for name, field in (("min", "min"), ("max", "max"),
+                                ("major", "dtick"), ("minor", "minor_dtick")):
+                out[f"{k}_{name}"] = _fmt_num(cfg.get(field))
+            out[f"{k}_title"] = cfg.get("title", "")
+    for which, ins in settings["insets"].items():
+        k = f"inset_{which}"
+        out.update({f"{k}_x": float(ins.get("x", 0.5)), f"{k}_y": float(ins.get("y", 0.5)),
+                    f"{k}_fs": int(ins.get("font_size", 30)),
+                    f"{k}_border": bool(ins.get("border", False)),
+                    f"{k}_bgop": float(ins.get("bg_opacity") or 0.0),
+                    f"{k}_text": ins.get("text", "")})
+    st_, ts, d = settings["style"], settings["transfer_style"], settings["derivative"]
+    tg, og = settings["transfer_geom"], settings["output_geom"]
+    out.update({
+        "font_family": st_["font_family"], "ts": int(st_["title_font_size"]),
+        "tk": int(st_["tick_font_size"]), "lw": float(st_["line_width"]),
+        "trev": bool(ts["show_reverse"]), "tarrow": bool(ts.get("show_sweep_arrows", True)),
+        "tfit": bool(ts["show_fit"]), "tig": bool(ts["show_gate_current"]),
+        "orev": bool(settings["output_style"]["show_reverse"]),
+        "dshow": bool(d.get("show")), "dmode": d.get("transfer_mode", "mu"),
+        "dsmooth": int(d.get("smooth", 1) or 1), "dytype": d.get("y_type", "linear"),
+        "pw_t": float(tg["page_w_in"]), "ph_t": float(tg["page_h_in"]),
+        "pw_o": float(og["page_w_in"]), "ph_o": float(og["page_h_in"]),
+    })
+    return out
+
+
+def _load_preset(app) -> None:
+    """프리셋 파일을 올린 순간 한 번만 적용한다.
+
+    예전에는 업로더에 파일이 남아 있는 동안 매 rerun 마다 적용해서, 불러온 뒤에
+    축이나 서식을 고쳐도 곧바로 프리셋 값으로 되돌아갔다.
+    """
+    st.session_state.pop(_PRESET_MSG, None)
+    up = st.session_state.get("preset_up")
+    if up is None:
+        return
+    try:
+        app.settings = presets.apply(
+            app.settings, presets.from_json(up.getvalue().decode("utf-8")))
+    except Exception as e:  # noqa: BLE001
+        st.session_state[_PRESET_MSG] = (False, f"프리셋을 읽지 못했습니다: {e}")
+        return
+    for k, v in style_widget_values(app.settings).items():
+        if k in st.session_state:      # 지금 화면에 있는 위젯만
+            st.session_state[k] = v
+    st.session_state[_PRESET_MSG] = (True, "프리셋을 적용했습니다.")
 
 
 def render_typography(app) -> None:
@@ -162,10 +226,8 @@ def render_page_and_presets(app) -> None:
                            data=presets.to_json(presets.extract(s)).encode("utf-8"),
                            file_name="fet_preset.json", mime="application/json",
                            use_container_width=True)
-        up = st.file_uploader("프리셋 불러오기", type=["json"], key="preset_up")
-        if up is not None:
-            try:
-                app.settings = presets.apply(s, presets.from_json(up.getvalue().decode("utf-8")))
-                st.success("프리셋을 적용했습니다.")
-            except Exception as e:  # noqa: BLE001
-                st.error(f"프리셋을 읽지 못했습니다: {e}")
+        st.file_uploader("프리셋 불러오기", type=["json"], key="preset_up",
+                         on_change=_load_preset, args=(app,))
+        msg = st.session_state.get(_PRESET_MSG)
+        if msg:
+            (st.success if msg[0] else st.error)(msg[1])
