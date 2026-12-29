@@ -48,10 +48,10 @@ def render_app() -> None:
             unsafe_allow_html=True,
         )
     with header[1]:
-        if st.button("이용 방법", key="doc_manual_btn", type="tertiary"):
+        if st.button("이용 방법", key="doc_manual_btn"):
             _manual_dialog()
     with header[2]:
-        if st.button("분석 방법", key="doc_methods_btn", type="tertiary"):
+        if st.button("분석 방법", key="doc_methods_btn"):
             _methods_dialog()
     with header[3]:
         # 올린 파일 목록은 이 안에서만 보인다. 팝오버가 닫혀 있어도 업로더는 매번

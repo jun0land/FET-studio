@@ -1,7 +1,7 @@
 """전역 테마: 폰트 + 앱 스타일 + 반응형 배치 (스펙 §6).
 
-화면은 흰 바탕에 얇은 회색 선과 강조색 하나만 쓴다. 배경 사진·유리 효과·상자로
-나누지 않고 여백과 선으로 구획한다 (Photodetector I-V Studio · Raman Mapping
+화면은 흰 바탕에 얇은 회색 선과 강조색 하나만 쓴다. 배경 사진은
+머리글 뒤에만 옅게 깔고, 상자 대신 여백과 선으로 구획한다 (Photodetector I-V Studio · Raman Mapping
 Studio 와 같은 규칙).
 
 반응형 배치는 ``RESPONSIVE_CSS`` 가 맡는다. ``fet_app.ui.layout`` 이 만드는
@@ -12,6 +12,7 @@ Studio 와 같은 규칙).
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 
 from fet_app.constants import ACCENT
@@ -23,6 +24,18 @@ _STATIC_DIR = _ROOT / "static"
 _LOGO_PATH = _STATIC_DIR / "logo.png"
 _HAS_LOGO = _LOGO_PATH.is_file()
 _LOGO_URL = "app/static/logo.png"
+
+
+def _header_bg() -> str:
+    """머리글 배경의 CSS url(). liquid_bg.jpg 를 잘라 줄인 약 10KB 사본을 인라인한다
+    (Streamlit Cloud 의 정적 서빙이 jpg 에 500 을 준 적이 있어 URL 로 두지 않는다)."""
+    f = _ROOT / "static" / "header_bg.jpg"
+    if not f.exists():
+        return "linear-gradient(#fdf0ec, #ffffff)"
+    return "url(data:image/jpeg;base64," + base64.b64encode(f.read_bytes()).decode() + ")"
+
+
+_HEADER_BG = _header_bg()
 
 
 def logo_url() -> str | None:
@@ -92,7 +105,12 @@ html, body, [class*="css"], .stApp, button, input, textarea, select {{
     font-family: 'Myriad Pro', 'Pretendard', 'Nanum Gothic', -apple-system, sans-serif !important;
 }}
 
-.stApp {{ background: #ffffff; color: #1a1a1a; }}
+/* 배경: 위쪽 머리글 뒤에만 옅게 깔고 아래로 갈수록 흰색이 된다 */
+.stApp {{
+    background:
+        linear-gradient(180deg, rgba(255,255,255,0.42) 0, rgba(255,255,255,0.72) 90px, #ffffff 180px),
+        {_HEADER_BG} top center / 100% 180px no-repeat, #ffffff; color: #1a1a1a;
+}}
 [data-testid="stHeader"], [data-testid="stToolbar"] {{ background: transparent !important; }}
 
 [data-testid="stMain"] .stMainBlockContainer {{
@@ -147,9 +165,15 @@ html, body, [class*="css"], .stApp, button, input, textarea, select {{
 /* 비교 편집: 커브 카드는 아래 선 하나로 나눈다 */
 [class*="st-key-cmp_card_"] {{ border-bottom: 1px solid #ebe6e3; padding-bottom: 12px; }}
 
+/* 이용 방법 · 분석 방법 */
+.st-key-doc_manual_btn button, .st-key-doc_methods_btn button {{ background: #fdece6; color: #c53a17; border: 1px solid #f9d3c6; font-weight: 600; white-space: nowrap; }}
+
 /* 버튼 */
 .stButton > button, .stDownloadButton > button {{ white-space: nowrap; }}
 .stButton > button:hover, .stDownloadButton > button:hover {{ border-color: {ACCENT}; color: {ACCENT}; }}
+.stButton > button[kind="primary"], .stDownloadButton > button[kind="primary"] {{
+    background: linear-gradient(135deg, {ACCENT}, #f68b21); border: 0; color: #fff;
+}}
 .stButton > button[kind="primary"]:hover, .stDownloadButton > button[kind="primary"]:hover {{ color: #fff; }}
 </style>
 """
